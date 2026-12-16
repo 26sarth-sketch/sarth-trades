@@ -267,17 +267,21 @@ def caption_png(text, path, accent):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     words = text.upper().split()
-    size = 118
-    while size > 60:
+    maxw = W - 140
+    size = 136
+    while True:  # greedy wrap at big size; shrink only if a single word is too wide
         f = font(size)
-        wid = d.textlength(" ".join(words), font=f)
-        if wid < W - 120:
+        lines, cur = [], ""
+        for wd in words:
+            cand = (cur + " " + wd).strip()
+            if cur and d.textlength(cand, font=f) > maxw:
+                lines.append(cur); cur = wd
+            else:
+                cur = cand
+        lines.append(cur)
+        if (len(lines) <= 2 and max(d.textlength(l, font=f) for l in lines) <= maxw) or size <= 70:
             break
-        size -= 6
-    lines = [" ".join(words)]
-    if d.textlength(lines[0], font=f) > W - 120 and len(words) > 1:
-        size, f = 112, font(112)
-        lines = [" ".join(words[:len(words) // 2 + len(words) % 2]), " ".join(words[len(words) // 2 + len(words) % 2:])]
+        size -= 8
     key = max(words, key=len)
     y = int(H * 0.64)
     for ln in lines:
@@ -388,7 +392,9 @@ def main():
              "+0.2*sin(2*PI*277.18*t)*(0.5+0.5*sin(2*PI*0.33*t+2))"
              f"':s=44100:d={total:.2f},aformat=channel_layouts=stereo")
     fc = (f"[0:v][2:v]overlay=0:0[b];[b][1:v]overlay=0:0:eof_action=pass,"
-          f"fade=t=in:st=0:d=0.25,format=yuv420p[v];"
+          f"fade=t=in:st=0:d=0.25[c];"
+          f"color=c=0x00E676:s={W}x14:r={FPS}[bar];"
+          f"[c][bar]overlay=x='-{W}+{W}*t/{total:.3f}':y=0:shortest=1,format=yuv420p[v];"
           f"{music},lowpass=f=900,volume=0.045,afade=t=in:d=1,afade=t=out:st={max(total-1.5,0):.2f}:d=1.5[m];"
           f"[3:a]volume=1.0,loudnorm=I=-15:TP=-1.5:LRA=11[vo];"
           f"[vo][m]amix=inputs=2:duration=first:normalize=0[a]")
