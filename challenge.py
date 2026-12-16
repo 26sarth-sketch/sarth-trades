@@ -11,7 +11,9 @@ from array import array
 from datetime import date
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from functools import lru_cache
+
+from PIL import Image, ImageDraw, ImageFont
 
 import make as M
 
@@ -60,8 +62,80 @@ PAIRS = {
 }
 
 
+PAIRS["sweep"] = {
+    "hook": "If you don't know this pattern, you're a donut. Chart A, or chart B?",
+    "setup": "Both charts have equal lows. That's a buffet of stop losses, and smart money is hungry.",
+    "reveal": "It's chart {W}! If you picked chart {L}, sorry, you're a donut.",
+    "explain": "Chart {W} swept the lows, ate everyone's stops, and closed back above. "
+               "Then it ripped through the fair value gap. That's an inverse FVG. "
+               "Chart {L} closed below the lows. That's a real breakdown.",
+    "cta": "Got it right? Congrats, you're not a donut. Follow CashChief Trades for a new challenge every day.",
+    "lose_tag": "DONUT",
+    "name": "liquidity sweep + IFVG",
+}
+LIQ = 80.0
+
+
+def build_sweep(win, rnd):
+    pts = [100, 87, 95, 80.3, 91, 80.5, 89]
+    n, legs = N_SETUP - 5, 6
+    cs, o = [], pts[0]
+    for i in range(n):
+        x = (i + 1) / n * legs; j = min(int(x), legs - 1); f = x - j
+        c = max(pts[j] + (pts[j + 1] - pts[j]) * f + rnd.gauss(0, 0.7), LIQ + 0.3)
+        cs.append((o, c, max(o, c) + abs(rnd.gauss(0, 0.9)), max(min(o, c) - abs(rnd.gauss(0, 0.9)), LIQ)))
+        o = c
+    p = o
+    if win:
+        cs += [(p, 86, p + 0.5, 85.5), (86, 81, 86.2, 80.8), (81, 81.8, 82.5, 80.6),
+               (81.8, 81.6, 82.2, 76.3), (81.6, 83, 83.4, 81.2)]
+        after = [83, 86.5, 85, 90, 88.5, 95, 99]
+    else:
+        cs += [(p, 86, p + 0.5, 85.5), (86, 81, 86.2, 80.8), (81, 80.4, 82.5, 80.1),
+               (80.4, 78.1, 80.6, 77.7), (78.1, 78.8, 79.7, 77.8)]
+        after = [78.8, 76, 77.5, 72, 73.5, 68, 66]
+    o, legs = cs[-1][1], len(after) - 1
+    for i in range(N_AFTER):
+        x = (i + 1) / N_AFTER * legs; j = min(int(x), legs - 1); f = x - j
+        c = after[j] + (after[j + 1] - after[j]) * f + rnd.gauss(0, 0.6)
+        cs.append((o, c, max(o, c) + abs(rnd.gauss(0, .8)), min(o, c) - abs(rnd.gauss(0, .8))))
+        o = c
+    ann = {"liq": LIQ}
+    if win:
+        ann.update(fvg=(82.5, 85.5, N_SETUP - 5), sweep_i=N_SETUP - 2)
+    else:
+        ann.update(below_i=N_SETUP - 2)
+    return cs, ann
+
+
+def donut(size):
+    s = size
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([s * .04, s * .04, s * .96, s * .96], fill=(214, 150, 80), outline=(110, 62, 25), width=max(3, int(s * .03)))
+    pts = [(s / 2 + s * (0.40 + 0.025 * math.sin(7 * a)) * math.cos(a), s / 2 + s * (0.40 + 0.025 * math.sin(7 * a)) * math.sin(a))
+           for a in [2 * math.pi * k / 72 for k in range(72)]]
+    d.polygon(pts, fill=(255, 120, 190))
+    rnd = random.Random(3)
+    cols = [(255, 255, 255), (255, 214, 0), (64, 196, 255), (0, 230, 118), (255, 61, 87)]
+    for _ in range(28):
+        a = rnd.uniform(0, 2 * math.pi); r = rnd.uniform(s * .2, s * .37)
+        x, y = s / 2 + r * math.cos(a), s / 2 + r * math.sin(a)
+        b = rnd.uniform(0, math.pi); dx, dy = math.cos(b) * s * .03, math.sin(b) * s * .03
+        d.line([(x - dx, y - dy), (x + dx, y + dy)], fill=rnd.choice(cols), width=max(3, int(s * .02)))
+    d.ellipse([s * .37, s * .37, s * .63, s * .63], fill=(0, 0, 0, 0), outline=(110, 62, 25), width=max(3, int(s * .02)))
+    for ex in (0.36, 0.64):  # silly eyes
+        cx, cy = s * ex, s * 0.24
+        d.ellipse([cx - s * .07, cy - s * .07, cx + s * .07, cy + s * .07], fill=WHITE, outline=(0, 0, 0), width=3)
+        d.ellipse([cx - s * .03 + s * .02, cy - s * .03, cx + s * .03 + s * .02, cy + s * .03], fill=(0, 0, 0))
+    d.arc([s * .33, s * .66, s * .67, s * .86], 200, 340, fill=(0, 0, 0), width=max(3, int(s * .02)))
+    return img
+
+
 def pick_pair(topic):
     t = topic.lower()
+    if any(x in t for x in ("sweep", "liquidity", "ifvg", "fvg", "ict", "donut")):
+        return "sweep"
     for k in PAIRS:
         if k in t or (k == "bottom" and "knife" in t) or (k == "flag" and "pump" in t):
             return k
@@ -170,53 +244,100 @@ def brand_layer():
     return img
 
 
-def draw_panel(cv, d, letter, candles, n_vis, state, t_state, t, show_q, lines_k, pct):
+TV_BG, TV_GRID, INK, AXIS = (201, 192, 174), (189, 179, 160), (22, 22, 22), (72, 68, 60)
+UP_BODY, SW_UP, SW_DN, LIQ_COL = (246, 244, 238), (28, 150, 80), (205, 45, 45), (25, 80, 200)
+
+
+@lru_cache(None)
+def rfont(size):
+    for fp in ["/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Helvetica.ttc",
+               "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
+        if Path(fp).exists():
+            return ImageFont.truetype(fp, size)
+    return M.font(size)
+
+
+def px(v):
+    """map synthetic price -> realistic NQ futures price string"""
+    return f"{round((26000 + v * 4) * 4) / 4:,.2f}"
+
+
+def dashed_h(d, xa, xb, y, col, w=2, on=10, off=8):
+    x = xa
+    while x < xb:
+        d.line([(x, y), (min(x + on, xb), y)], fill=col, width=w); x += on + off
+
+
+def dashed_v(d, x, ya, yb, col, w=2, on=10, off=8):
+    y = ya
+    while y < yb:
+        d.line([(x, y), (x, min(y + on, yb))], fill=col, width=w); y += on + off
+
+
+def draw_panel(cv, d, letter, candles, n_vis, state, t_state, t, show_q, lines_k, pct, ann=None, marks=None, show_liq=False):
     x0, y0, x1, y1 = PANELS[letter]
-    edge, ew = PANEL_EDGE, 4
+    edge, ew = (60, 56, 50), 4
     if state == "win":
-        edge, ew = GREEN, 10
+        edge, ew = GREEN, 12
     elif state == "lose":
-        edge, ew = RED, 10
-    d.rounded_rectangle([x0, y0, x1, y1], radius=36, fill=PANEL_BG + (235,), outline=edge, width=ew)
-    # label
-    lc = WHITE if state == "neutral" else (GREEN if state == "win" else RED)
-    d.ellipse([x0 + 24, y0 + 20, x0 + 114, y0 + 110], fill=lc)
-    d.text((x0 + 46, y0 + 25), letter, font=M.font(66), fill=(0, 0, 0))
-    # chart area
-    cx0, cy0, cx1, cy1 = x0 + 34, y0 + 120, x1 - 34, y1 - 30
+        edge, ew = RED, 12
+    d.rounded_rectangle([x0, y0, x1, y1], radius=28, fill=TV_BG, outline=edge, width=ew)
+    # header: letter badge + symbol line like a real platform
+    lc = INK if state == "neutral" else (SW_UP if state == "win" else SW_DN)
+    d.ellipse([x0 + 22, y0 + 18, x0 + 100, y0 + 96], fill=lc)
+    d.text((x0 + 40, y0 + 22), letter, font=M.font(56), fill=WHITE)
+    d.text((x0 + 116, y0 + 26), f"NQ1! \u00b7 Nasdaq 100 \u00b7 1m", font=rfont(30), fill=INK)
+    # geometry
+    cx0, cy0, cx1, cy1 = x0 + 20, y0 + 108, x1 - 150, y1 - 52
     lo = min(c[3] for c in candles); hi = max(c[2] for c in candles)
-    pad = (hi - lo) * 0.06; lo -= pad; hi += pad
+    pad = (hi - lo) * 0.08; lo -= pad; hi += pad
     sy = lambda v: cy1 - (v - lo) / (hi - lo) * (cy1 - cy0)
     slot = (cx1 - cx0) / (N_SETUP + N_AFTER)
-    # future zone
+    # grid + price axis
+    step = next(st for st in (1, 2, 2.5, 5, 10, 20) if st >= (hi - lo) / 6)
+    v = math.ceil(lo / step) * step
+    while v < hi:
+        y = sy(v)
+        d.line([(cx0, y), (cx1, y)], fill=TV_GRID, width=1)
+        d.text((cx1 + 14, y - 14), px(v), font=rfont(25), fill=AXIS)
+        v += step
+    for k in range(0, N_SETUP + N_AFTER, 10):  # time axis
+        xx = cx0 + slot * (k + .5)
+        d.text((xx - 30, cy1 + 14), f"0{3 + (15 + k) // 60}:{(15 + k) % 60:02d}", font=rfont(24), fill=AXIS)
+    # future zone divider
     fx = cx0 + slot * N_SETUP
-    for yy in range(int(cy0), int(cy1), 26):
-        d.line([(fx, yy), (fx, yy + 12)], fill=(70, 85, 120), width=3)
+    dashed_v(d, fx, cy0, cy1, (95, 88, 76), w=2)
     if show_q:
         s = 1 + 0.08 * math.sin(t * 7)
-        f = M.font(int(150 * s))
-        d.text((fx + (cx1 - fx) / 2 - 40 * s, (cy0 + cy1) / 2 - 95 * s), "?", font=f, fill=GOLD,
-               stroke_width=8, stroke_fill=(0, 0, 0))
-    # pattern lines (explain phase)
+        d.text((fx + (cx1 - fx) / 2 - 40 * s, (cy0 + cy1) / 2 - 95 * s), "?", font=M.font(int(150 * s)), fill=GOLD,
+               stroke_width=8, stroke_fill=INK)
+    # generic pattern level (non-sweep patterns)
     if lines_k > 0:
-        setup = candles[:N_SETUP]
-        tail = setup[int(N_SETUP * 0.4):]
+        tail = candles[int(N_SETUP * 0.4):N_SETUP]
         if state == "win":
-            lvl = max(c[1] for c in tail); col, lab = GOLD, "BREAKOUT"
+            lvl = max(c[1] for c in tail); col, lab = (215, 140, 0), "BREAKOUT"
         else:
-            lvl = min(c[1] for c in tail); col, lab = (255, 140, 0), "BREAKDOWN"
+            lvl = min(c[1] for c in tail); col, lab = SW_DN, "BREAKDOWN"
         xe = cx0 + (cx1 - cx0) * lines_k
-        x = cx0
-        while x < xe:
-            d.line([(x, sy(lvl)), (min(x + 22, xe), sy(lvl))], fill=col, width=6)
-            x += 36
+        dashed_h(d, cx0, xe, sy(lvl), col, w=6, on=22, off=14)
         if lines_k > 0.6:
-            d.text((cx0 + 8, sy(lvl) - (58 if state == "win" else -12)), lab, font=M.font(38), fill=col,
-                   stroke_width=5, stroke_fill=(0, 0, 0))
-    # candles
-    full = int(n_vis)
-    frac = n_vis - full
-    last = None
+            d.text((cx0 + 8, sy(lvl) - (54 if state == "win" else -10)), lab, font=M.font(36), fill=col,
+                   stroke_width=5, stroke_fill=WHITE)
+    if ann and show_liq:
+        yl = sy(ann["liq"])
+        dashed_h(d, cx0, cx1, yl, LIQ_COL, w=4, on=16, off=10)
+        d.text((cx0 + 10, yl + 8), "$$$ EQUAL LOWS", font=M.font(30), fill=LIQ_COL, stroke_width=4, stroke_fill=WHITE)
+    if ann and marks and "fvg" in ann and t >= marks["fvg"]:
+        flo, fhi, fi = ann["fvg"]
+        inv = t >= marks["ifvg"]
+        e2 = SW_UP if inv else SW_DN
+        fx0 = cx0 + slot * (fi + 1)
+        d.rectangle([fx0, sy(fhi), cx1, sy(flo)], fill=e2 + (85,), outline=e2, width=3)
+        d.text((fx0 + slot * 7, sy(fhi) - 50), "IFVG" if inv else "FVG", font=M.font(40), fill=e2,
+               stroke_width=6, stroke_fill=WHITE)
+    # candles (white up / black down, black wicks)
+    full = int(n_vis); frac = n_vis - full
+    vis, last = [], None
     for i in range(min(full + 1, len(candles))):
         o, c, h, l = candles[i]
         if i == full:
@@ -224,19 +345,41 @@ def draw_panel(cv, d, letter, candles, n_vis, state, t_state, t, show_q, lines_k
                 break
             c = o + (c - o) * frac
             h, l = max(o, c), min(o, c)
-        col = GREEN if c >= o else RED
         x = cx0 + slot * (i + 0.5)
-        d.line([(x, sy(h)), (x, sy(l))], fill=col, width=4)
-        d.rectangle([x - slot * 0.33, sy(max(o, c)), x + slot * 0.33, sy(min(o, c)) + 3], fill=col)
-        last = (x, c)
-    if last:  # live price marker
+        d.line([(x, sy(h)), (x, sy(l))], fill=INK, width=2)
+        bt, bb = sy(max(o, c)), max(sy(min(o, c)), sy(max(o, c)) + 2)
+        if c >= o:
+            d.rectangle([x - slot * .3, bt, x + slot * .3, bb], fill=UP_BODY, outline=INK, width=2)
+        else:
+            d.rectangle([x - slot * .3, bt, x + slot * .3, bb], fill=INK)
+        vis.append((x, h, l)); last = (x, c)
+    # swing markers (fractals) like the screenshot
+    for i in range(2, len(vis) - 2):
+        x, h, l = vis[i]
+        if h >= max(vis[j][1] for j in (i - 2, i - 1, i + 1, i + 2)):
+            yy = sy(h) - 16
+            d.polygon([(x - 8, yy), (x + 8, yy), (x, yy - 12)], fill=SW_UP)
+        if l <= min(vis[j][2] for j in (i - 2, i - 1, i + 1, i + 2)):
+            yy = sy(l) + 16
+            d.polygon([(x - 8, yy), (x + 8, yy), (x, yy + 12)], fill=SW_DN)
+    if ann and marks:
+        for key, idx, col, lab in (("sweep", "sweep_i", (215, 140, 0), "STOPS GRABBED"), ("below", "below_i", SW_DN, "CLOSED BELOW")):
+            if idx in ann and t >= marks[key]:
+                i = ann[idx]; x = cx0 + slot * (i + .5)
+                y = sy(candles[i][3]) if key == "sweep" else sy(candles[i][1])
+                r = 46 * max(0.1, ease_out_back((t - marks[key]) / 0.3))
+                d.ellipse([x - r, y - r, x + r, y + r], outline=col, width=7)
+                d.text((x + 56 if key == "sweep" else x - 210, y - 22 if key == "sweep" else y - 118), lab,
+                       font=M.font(32), fill=col, stroke_width=5, stroke_fill=WHITE)
+    if last:  # crosshair-style live price + axis tag
         x, c = last
-        d.line([(x + slot, sy(c)), (cx1, sy(c))], fill=(120, 140, 180, 160), width=2)
-        d.ellipse([x - 9, sy(c) - 9, x + 9, sy(c) + 9], fill=WHITE)
-    # loser dim + stamps
+        dashed_h(d, cx0, cx1, sy(c), (95, 88, 76), w=2)
+        tag = px(c)
+        d.rectangle([cx1 + 4, sy(c) - 20, x1 - 10, sy(c) + 20], fill=INK)
+        d.text((cx1 + 12, sy(c) - 15), tag, font=rfont(26), fill=WHITE)
     if state == "lose":
-        d.rounded_rectangle([x0, y0, x1, y1], radius=36, fill=(40, 0, 10, int(90 * clamp(t_state / 0.4))))
-    return (x1 - 210, y0 + 62)
+        d.rounded_rectangle([x0, y0, x1, y1], radius=28, fill=(60, 0, 10, int(80 * clamp(t_state / 0.4))))
+    return (x1 - 210, y0 + 58)
 
 
 # ------------------------------------------------------------------ audio
@@ -268,14 +411,20 @@ def render(topic, out_dir):
     rnd = random.Random(date.today().toordinal() + len(topic))
     win = rnd.choice("AB")
     lose = "B" if win == "A" else "A"
-    charts = {win: build(P["win"], P["win_after"], rnd), lose: build(P["lose"], P["lose_after"], rnd)}
+    anns = {"A": None, "B": None}
+    if kind == "sweep":
+        cw, aw = build_sweep(True, rnd)
+        cl, al = build_sweep(False, rnd)
+        charts, anns = {win: cw, lose: cl}, {win: aw, lose: al}
+    else:
+        charts = {win: build(P["win"], P["win_after"], rnd), lose: build(P["lose"], P["lose_after"], rnd)}
     parts = [
         P["hook"],
         P["setup"],
         "Which one do you buy? Lock it in. Three. Two. One.",
-        f"It's chart {win}! Chart {lose} was the trap.",
+        P.get("reveal", "It's chart {W}! Chart {L} was the trap.").format(W=win, L=lose),
         P["explain"].format(W=win, L=lose),
-        "Got it right? Follow CashChief Trades for a new challenge every day.",
+        P.get("cta", "Got it right? Follow CashChief Trades for a new challenge every day."),
     ]
     name = f"{date.today():%Y-%m-%d}-challenge-{kind}"
     work = M.ROOT / "build" / name
@@ -292,6 +441,16 @@ def render(topic, out_dir):
     count_times = [w[0] for w in nums] if len(nums) == 3 else [q["start"] + q["dur"] - 2.4 + i * 0.7 for i in range(3)]
     t_rev = segs[3]["words"][0][0] if segs[3]["words"] else segs[3]["start"]
     t_exp, t_cta = segs[4]["start"], segs[5]["start"]
+
+    def word_t(seg, w, nth, default):
+        hits = [x[0] for x in seg["words"] if x[2].lower().strip(".,!?'") == w]
+        return hits[nth - 1] if len(hits) >= nth else default
+    e = segs[4]
+    marks = {"sweep": word_t(e, "swept", 1, e["start"] + 0.3), "fvg": word_t(e, "gap", 1, e["start"] + 3.5),
+             "ifvg": word_t(e, "inverse", 1, e["start"] + 5.5), "below": word_t(e, "closed", 2, e["start"] + 8)}
+    t_donut = word_t(segs[0], "donut", 1, 1.5)
+    donut_s, donut_b = donut(230), donut(300)
+    donut_lab = pill("DONUT", 58, WHITE, (255, 120, 190, 255), pad=(40, 14))
 
     # captions
     chunks = []
@@ -313,7 +472,7 @@ def render(topic, out_dir):
     pct_w = round((charts[win][-1][1] / charts[win][N_SETUP - 1][1] - 1) * 100)
     pct_l = round((charts[lose][-1][1] / charts[lose][N_SETUP - 1][1] - 1) * 100)
     stamp = {win: pill(f"WINNER +{pct_w}%", 44, (0, 0, 0), GREEN + (255,)),
-             lose: pill(f"TRAP {pct_l}%", 44, WHITE, RED + (255,))}
+             lose: pill(f"{P.get('lose_tag', 'TRAP')} {pct_l}%", 44, WHITE, RED + (255,))}
     handle = text_img("@" + M.PAGE.lower().replace(" ", ""), 34, fill=(220, 225, 235), stroke=4)
     nums_img = {n: text_img(str(n), 210, fill=WHITE, stroke=14) for n in (3, 2, 1)}
 
@@ -352,22 +511,32 @@ def render(topic, out_dir):
             state = "neutral"
             if revealed and t >= t_rev + 1.0:
                 state = "win" if L == win else "lose"
-            lines_k = clamp((t - t_exp) / 1.2) if t >= t_exp else 0
+            lines_k = clamp((t - t_exp) / 1.2) if (t >= t_exp and not anns[L]) else 0
             show_q = (t_draw_end * 0.6 < t < t_rev)
             stamp_pos[L] = draw_panel(cv, d, L, charts[L], n_setup + n_after, state,
-                                      t - t_rev - 1.0, t, show_q, lines_k, 0)
+                                      t - t_rev - 1.0, t, show_q, lines_k, 0,
+                                      anns[L], marks, t > t_draw_end * 0.45)
         # stamps
         if revealed and t >= t_rev + 1.0:
             k = ease_out_back((t - t_rev - 1.0) / 0.35)
             for L in "AB":
                 x, y = stamp_pos[L]
                 paste_center(cv, stamp[L], x + 30, y, 0.3 + 0.7 * k)
+        if kind == "sweep" and t_rev + 1.0 <= t < t_exp + 0.6:
+            px0, py0, px1, py1 = PANELS[lose]
+            k = ease_out_back((t - t_rev - 1.0) / 0.4)
+            paste_center(cv, donut_b.rotate(14 * math.sin(t * 7), resample=Image.BICUBIC),
+                         (px0 + px1) / 2, (py0 + py1) / 2 - 30, 0.2 + 0.8 * k)
+            paste_center(cv, donut_lab, (px0 + px1) / 2, (py0 + py1) / 2 + 155, 0.2 + 0.8 * k)
         # center badge: A OR B / countdown / follow
         cy = 915
         if t < segs[1]["start"] or (q["start"] <= t < count_times[0]):
             t0 = 0 if t < segs[1]["start"] else q["start"]
             k = ease_out_back((t - t0) / 0.4)
             paste_center(cv, aorb, W / 2, cy, (0.2 + 0.8 * k) * (1 + 0.03 * math.sin(t * 8)))
+            if kind == "sweep" and t_donut <= t < segs[1]["start"]:
+                kd = ease_out_back((t - t_donut) / 0.35)
+                paste_center(cv, donut_s.rotate(t * 90 % 360, resample=Image.BICUBIC), W - 150, cy, 0.2 + 0.8 * kd)
         elif count_times[0] <= t < t_rev:
             idx = sum(1 for ct in count_times if t >= ct) - 1
             n = 3 - idx
@@ -380,6 +549,9 @@ def render(topic, out_dir):
         elif t >= t_cta:
             k = ease_out_back((t - t_cta) / 0.4)
             paste_center(cv, follow, W / 2, cy, (0.2 + 0.8 * k) * (1 + 0.04 * math.sin(t * 9)))
+            if kind == "sweep" and t < t_cta + 2.5:
+                paste_center(cv, donut_s.rotate(-t * 120 % 360, resample=Image.BICUBIC), W / 2, cy - 330,
+                             ease_out_back((t - t_cta) / 0.35) * 0.9)
         # flash on reveal
         if t_rev + 1.0 <= t < t_rev + 1.25:
             a = int(140 * (1 - (t - t_rev - 1.0) / 0.25))

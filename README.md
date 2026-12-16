@@ -3,10 +3,10 @@
 **One command → one finished, fully animated 9:16 short.**
 
 ```bash
-python make.py "triangle"      # or "flag", "bottom" — no argument = pattern of the day
+python make.py "liquidity sweep ifvg"   # or "triangle", "flag", "bottom" — no argument = pattern of the day
 ```
 
-→ `output/2026-12-16-challenge-triangle.mp4`
+→ `output/2026-12-16-challenge-sweep.mp4`
 
 **Niche:** a daily "A or B?" chart challenge for beginner traders. Two charts draw themselves, you pick one, then there's a 3-2-1 countdown. The reveal shows which one broke out and which was the trap, and explains the pattern. Page: **CashChief Trades** (@cashchieftrades).
 
@@ -21,7 +21,7 @@ python make.py "triangle"      # or "flag", "bottom" — no argument = pattern o
 | explain | The breakout or breakdown level draws itself and the voice names the pattern. |
 | CTA | A pulsing **FOLLOW FOR DAILY CHALLENGES** badge and "Follow CashChief Trades…". |
 
-The pattern library is in `challenge.py`: ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
+Charts are drawn in a TradingView-style look: beige background, white/black candles, a price axis with a live price tag, swing-high and swing-low arrows, and dashed crosshairs. The pattern library is in `challenge.py`: **liquidity sweep + IFVG vs real breakdown** (with the "you're a donut" roast and a donut mascot), ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
 
 The original lesson format still works: `python make.py --lesson "why 90% of traders blow their first account"`.
 
@@ -62,14 +62,15 @@ Each run takes about 20–40 seconds on an M-series Mac. Intermediate files go t
 
 ## Example output
 
-- Challenge: [`output/2026-12-16-challenge-triangle.mp4`](output/2026-12-16-challenge-triangle.mp4)
+- Sweep + IFVG challenge: [`output/2026-12-16-challenge-sweep.mp4`](output/2026-12-16-challenge-sweep.mp4)
+- Triangle challenge: [`output/2026-12-16-challenge-triangle.mp4`](output/2026-12-16-challenge-triangle.mp4)
 - Lesson: [`output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4`](output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4)
 
 ## Schedule it
 
 **Locally (cron, 9:00 every day):**
 ```
-0 9 * * * cd /path/to/sarth-trades && .venv/bin/python make.py "$(sed -n "$(( $(date +\%j) \% 3 + 1 ))p" topics.txt)"
+0 9 * * * cd /path/to/sarth-trades && .venv/bin/python make.py "$(sed -n "$(( $(date +\%j) \% 4 + 1 ))p" topics.txt)"
 ```
 
 **GitHub Actions:** [`.github/workflows/daily.yml`](.github/workflows/daily.yml) runs every day at 09:00 IST. It picks the day's topic from `topics.txt`, renders the video and commits it to `output/`. Add the repo secrets `PEXELS_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`). You can also run it by hand with a custom topic from the Actions tab.

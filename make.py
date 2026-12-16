@@ -61,6 +61,10 @@ def run(cmd):
     return r
 
 
+from functools import lru_cache
+
+
+@lru_cache(None)
 def font(size):
     for p in [os.getenv("FONT_PATH", ""),
               "/System/Library/Fonts/Supplemental/Arial Black.ttf",
