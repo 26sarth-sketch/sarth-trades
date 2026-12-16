@@ -1,0 +1,5 @@
+edge-tts>=7.0
+requests
+pillow>=10
+python-dotenv
+imageio-ffmpeg
