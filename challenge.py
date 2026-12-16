@@ -73,6 +73,25 @@ PAIRS["sweep"] = {
     "lose_tag": "DONUT",
     "name": "liquidity sweep + IFVG",
 }
+HYPE, NORM, DEAD, COUNT = ("+24%", "+12Hz"), ("+14%", "+3Hz"), ("-2%", "-16Hz"), ("+0%", "+4Hz")
+PAIRS["sweep"]["clips"] = [  # (phase, text, delivery, pause after)
+    (0, "Stop scrolling!", HYPE, 0.05),
+    (0, "If you get this wrong, you're officially a donut.", NORM, 0.1),
+    (0, "Chart A, or chart B?", HYPE, 0.15),
+    (1, "Both charts have equal lows. That's an all you can eat buffet of stop losses.", NORM, 0.3),
+    (1, "And smart money skipped breakfast.", DEAD, 0.2),
+    (2, "Which one are you buying? Lock it in!", HYPE, 0.1),
+    (2, "Three. Two. One.", COUNT, 0.1),
+    (3, "It's chart {W}!", HYPE, 0.4),
+    (3, "If you picked chart {L}, congratulations. You're a donut. With sprinkles.", DEAD, 0.3),
+    (4, "Chart {W} swept the lows, ate everybody's stop losses, then closed right back above. Yoink!", NORM, 0.15),
+    (4, "Then it ripped straight through the fair value gap. That's an inverse FVG. Chef's kiss.", NORM, 0.15),
+    (4, "Chart {L} closed below the lows. That's not a sweep.", NORM, 0.3),
+    (4, "That's just falling. With style.", DEAD, 0.2),
+    (5, "Got it right? Certified not a donut!", HYPE, 0.1),
+    (5, "Follow CashChief Trades for a new challenge every day.", NORM, 0.25),
+    (5, "Donuts welcome.", DEAD, 0.3),
+]
 LIQ = 80.0
 
 
@@ -162,16 +181,21 @@ def build(points, after, rnd):
 
 # ------------------------------------------------------------------ drawing helpers
 def text_img(text, size, fill=WHITE, stroke=12, accent=None, maxw=W - 120):
-    f = M.font(size)
     tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    words, lines, cur = text.split(), [], ""
-    for wd in words:
-        cand = (cur + " " + wd).strip()
-        if cur and tmp.textlength(cand, font=f) > maxw:
-            lines.append(cur); cur = wd
-        else:
-            cur = cand
-    lines.append(cur)
+    words = text.split()
+    while True:  # shrink until the longest line fits the frame
+        f = M.font(size)
+        lines, cur = [], ""
+        for wd in words:
+            cand = (cur + " " + wd).strip()
+            if cur and tmp.textlength(cand, font=f) > maxw:
+                lines.append(cur); cur = wd
+            else:
+                cur = cand
+        lines.append(cur)
+        if max(tmp.textlength(l, font=f) for l in lines) + stroke * 2 <= maxw or size <= 50:
+            break
+        size -= 6
     img = Image.new("RGBA", (W, int(size * 1.25 * len(lines) + stroke * 4)), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     key = max(words, key=len) if accent else None
@@ -383,7 +407,7 @@ def draw_panel(cv, d, letter, candles, n_vis, state, t_state, t, show_q, lines_k
 
 
 # ------------------------------------------------------------------ audio
-def sfx_track(path, total, ticks, ding):
+def sfx_track(path, total, ticks, ding, booms=(), trombone=None, pops=()):
     sr = 44100
     n = int(total * sr) + sr
     buf = [0.0] * n
@@ -398,6 +422,20 @@ def sfx_track(path, total, ticks, ding):
     add(ding, 1.2, lambda x: 0.45 * (math.sin(2 * math.pi * 880 * x) + 0.6 * math.sin(2 * math.pi * 1320 * x))
         * math.exp(-x * 4))
     add(ding - 0.35, 0.35, lambda x: 0.25 * random.uniform(-1, 1) * (x / 0.35) ** 2)  # whoosh
+    for tb in booms:  # deep comedy thud
+        add(tb, 0.9, lambda x: 0.9 * math.sin(2 * math.pi * (38 * x + 6 * (1 - math.exp(-x * 9)))) * math.exp(-x * 4.5)
+            + 0.3 * random.uniform(-1, 1) * math.exp(-x * 60))
+    for tp in pops:  # cartoon pop
+        add(tp, 0.1, lambda x: 0.4 * math.sin(2 * math.pi * (400 * x + 3000 * x * x)) * math.exp(-x * 25))
+    if trombone is not None:  # sad trombone: wah wah wah waaah
+        t0 = trombone
+        for f0, dur in ((233, 0.36), (220, 0.36), (208, 0.36), (196, 1.0)):
+            def brass(x, f0=f0, dur=dur):
+                f = f0 * (1 - 0.06 * max(0, x - 0.4) / 0.6) * (1 + 0.012 * math.sin(2 * math.pi * 5.5 * x))
+                env = min(1, x / 0.04) * min(1, (dur - x) / 0.12)
+                return 0.16 * env * sum(math.sin(2 * math.pi * f * h * x) / h for h in (1, 2, 3, 4, 5))
+            add(t0, dur, brass)
+            t0 += dur + 0.03
     pcm = array("h", (int(max(-1, min(1, v)) * 32000) for v in buf))
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
@@ -430,8 +468,16 @@ def render(topic, out_dir):
     work = M.ROOT / "build" / name
     work.mkdir(parents=True, exist_ok=True)
     M.log(f"challenge: {kind} | winner = {win}")
-    M.log("HOOK: " + parts[0])
-    segs, total = M.make_voice(parts, work)
+    styles = [HYPE, NORM, NORM, HYPE, NORM, HYPE]
+    clips = P.get("clips") or [(i, t, styles[i], 0.2) for i, t in enumerate(parts)]
+    clips = [(ph, tx.format(W=win, L=lose), st, gap) for ph, tx, st, gap in clips]
+    M.log("HOOK: " + " ".join(c[1] for c in clips if c[0] == 0))
+    raw, total = M.make_voice([(tx, st[0], st[1], gap) for _, tx, st, gap in clips], work)
+    segs = []
+    for ph in range(6):  # merge clips back into the 6 story phases
+        mine = [r for r, c in zip(raw, clips) if c[0] == ph]
+        segs.append({"start": mine[0]["start"], "dur": sum(m["dur"] for m in mine),
+                     "words": [w for m in mine for w in m["words"]]})
     M.log(f"voice = {total:.1f}s")
 
     # timeline
@@ -454,7 +500,7 @@ def render(topic, out_dir):
 
     # captions
     chunks = []
-    for s in segs:
+    for s in raw:
         ws = s["words"]
         for j in range(0, len(ws), 3):
             g = ws[j:j + 3]
@@ -477,16 +523,23 @@ def render(topic, out_dir):
     nums_img = {n: text_img(str(n), 210, fill=WHITE, stroke=14) for n in (3, 2, 1)}
 
     sfx = work / "sfx.wav"
-    sfx_track(sfx, total, count_times, t_rev)
+    if kind == "sweep":
+        d1 = word_t(segs[3], "donut", 1, t_rev + 2.5)
+        sfx_track(sfx, total, count_times, t_rev, booms=[t_donut, d1], trombone=d1 + 0.45,
+                  pops=[0.05, segs[2]["start"], t_cta])
+    else:
+        sfx_track(sfx, total, count_times, t_rev, pops=[0.05, segs[2]["start"], t_cta])
 
     M.out_dir = out_dir
     out = out_dir / f"{name}.mp4"
     music = ("aevalsrc='0.35*sin(2*PI*110*t)*(0.6+0.4*sin(2*PI*0.25*t))"
              "+0.25*sin(2*PI*164.81*t)*(0.6+0.4*sin(2*PI*0.18*t+1))"
              "+0.2*sin(2*PI*220*t)*(0.5+0.5*sin(2*PI*0.5*t))"
-             "+0.9*sin(2*PI*52*t)*exp(-9*mod(t,0.6))'"
+             "+0.9*sin(2*PI*52*t)*exp(-10*mod(t,0.5))"
+             "+0.35*sin(2*PI*82.4*t)*exp(-7*mod(t+0.25,0.5))"
+             "+0.10*(random(0)*2-1)*exp(-45*mod(t+0.25,0.5))'"
              f":s=44100:d={total:.2f},aformat=channel_layouts=stereo")
-    fc = (f"{music},lowpass=f=1000,volume=0.06,afade=t=in:d=0.5,afade=t=out:st={max(total-1.5,0):.2f}:d=1.5[m];"
+    fc = (f"{music},lowpass=f=5000,volume=0.07,afade=t=in:d=0.5,afade=t=out:st={max(total-1.5,0):.2f}:d=1.5[m];"
           f"[1:a]loudnorm=I=-15:TP=-1.5:LRA=11[vo];[2:a]volume=0.55,aformat=channel_layouts=stereo[fx];"
           f"[vo][fx][m]amix=inputs=3:duration=first:normalize=0[a]")
     cmd = [M.FF, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",

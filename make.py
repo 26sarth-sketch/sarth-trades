@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent
 W, H, FPS = 1080, 1920, 30
 PAGE = os.getenv("PAGE_NAME", "CASHCHIEF TRADES")
 TAGLINE = os.getenv("TAGLINE", "Trading in 30 seconds")
-VOICE = os.getenv("VOICE", "en-US-AndrewNeural")
+VOICE = os.getenv("VOICE", "en-US-BrianNeural")
 RATE = os.getenv("VOICE_RATE", "+8%")
 GREEN, RED, GOLD = (0, 230, 118), (255, 61, 87), (255, 214, 0)
 BG = (8, 12, 24)
@@ -141,12 +141,13 @@ def get_script(topic):
 
 
 # ---------------------------------------------------------------- 2. VOICE
-async def tts_one(text, mp3):
+async def tts_one(text, mp3, rate=None, pitch=None):
     import edge_tts
+    kw = {"rate": rate or RATE, "pitch": pitch or "+0Hz"}
     try:
-        comm = edge_tts.Communicate(text, VOICE, rate=RATE, boundary="WordBoundary")
+        comm = edge_tts.Communicate(text, VOICE, boundary="WordBoundary", **kw)
     except TypeError:
-        comm = edge_tts.Communicate(text, VOICE, rate=RATE)
+        comm = edge_tts.Communicate(text, VOICE, **kw)
     words = []
     with open(mp3, "wb") as f:
         async for ch in comm.stream():
@@ -163,13 +164,16 @@ def wav_len(p):
 
 
 def make_voice(parts, work):
+    # each part: "text"  or  (text, rate, pitch, gap_after_seconds)
+    parts = [(p, None, None, GAP) if isinstance(p, str) else p for p in parts]
+
     async def all_parts():
-        return await asyncio.gather(*[tts_one(t, work / f"v{i}.mp3") for i, t in enumerate(parts)])
+        return await asyncio.gather(*[tts_one(t, work / f"v{i}.mp3", r, pi) for i, (t, r, pi, _) in enumerate(parts)])
     words_per = asyncio.run(all_parts())
     segs, t0 = [], 0.0
     for i, words in enumerate(words_per):
         wv = work / f"v{i}.wav"
-        run([FF, "-y", "-i", str(work / f"v{i}.mp3"), "-af", f"apad=pad_dur={GAP}",
+        run([FF, "-y", "-i", str(work / f"v{i}.mp3"), "-af", f"areverse,silenceremove=start_periods=1:start_threshold=-42dB,areverse,apad=pad_dur={parts[i][3]}",
              "-ar", "44100", "-ac", "2", str(wv)])
         d = wav_len(wv)
         segs.append({"start": t0, "dur": d, "words": [(a + t0, b + t0, w) for a, b, w in words]})

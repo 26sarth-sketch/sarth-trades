@@ -1,3 +1,5 @@
+# The automatic system: every day GitHub makes a new video and commits it to output/.
+# No API keys needed for the challenge format (voice = edge-tts, visuals = generated in code).
 name: daily-short
 on:
   schedule:
@@ -5,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Topic"
+        description: "Topic (liquidity sweep / triangle / flag / bottom). Empty = topic of the day"
         required: false
 permissions:
   contents: write
@@ -18,20 +20,34 @@ jobs:
         with: { python-version: "3.11" }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
       - run: pip install -r requirements.txt
-      - run: npm install -g @anthropic-ai/claude-code
       - name: Pick topic
         id: t
-        run: |
-          T="${{ github.event.inputs.topic }}"
-          if [ -z "$T" ]; then N=$(grep -c . topics.txt); T=$(sed -n "$(( $(date +%j) % N + 1 ))p" topics.txt); fi
-          echo "topic=$T" >> "$GITHUB_OUTPUT"
-      - name: Make video
         env:
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: python make.py "${{ steps.t.outputs.topic }}"
-      - name: Commit video
+          INPUT_TOPIC: ${{ github.event.inputs.topic }}
         run: |
-          git config user.name "sarth-trades-bot"
+          T="$INPUT_TOPIC"
+          if [ -z "$T" ]; then N=$(grep -c . topics.txt); T=$(sed -n "$(( 10#$(date +%j) % N + 1 ))p" topics.txt); fi
+          echo "topic=$T" >> "$GITHUB_OUTPUT"
+      - name: Make video (one command)
+        env:
+          TOPIC: ${{ steps.t.outputs.topic }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: python make.py "$TOPIC"
+      - name: Verify 1080x1920 with audio
+        run: |
+          F=$(ls -t output/*.mp4 | head -1)
+          ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact "$F"
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$F" | grep -q "1080,1920"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$F" | grep -q audio
+      - name: Commit video to output/
+        env:
+          TOPIC: ${{ steps.t.outputs.topic }}
+        run: |
+          git config user.name "cashchief-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add output/ && git commit -m "Daily short: ${{ steps.t.outputs.topic }}" && git push || echo "nothing to commit"
+          git add output/
+          git commit -m "Daily short: $TOPIC" && git push || echo "nothing to commit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: output/*.mp4

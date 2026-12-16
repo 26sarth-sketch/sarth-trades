@@ -21,7 +21,7 @@ python make.py "liquidity sweep ifvg"   # or "triangle", "flag", "bottom" — no
 | explain | The breakout or breakdown level draws itself and the voice names the pattern. |
 | CTA | A pulsing **FOLLOW FOR DAILY CHALLENGES** badge and "Follow CashChief Trades…". |
 
-Charts are drawn in a TradingView-style look: beige background, white/black candles, a price axis with a live price tag, swing-high and swing-low arrows, and dashed crosshairs. The pattern library is in `challenge.py`: **liquidity sweep + IFVG vs real breakdown** (with the "you're a donut" roast and a donut mascot), ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
+Charts are drawn in a TradingView-style look: beige background, white/black candles, a price axis with a live price tag, swing-high and swing-low arrows, and dashed crosshairs. The voice changes delivery line by line (fast hype lines, slow deadpan punchlines) and the sound effects are synthesized in code: countdown ticks, a reveal ding, a comedy boom and a sad trombone. The pattern library is in `challenge.py`: **liquidity sweep + IFVG vs real breakdown** (with the "you're a donut" roast and a donut mascot), ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
 
 The original lesson format still works: `python make.py --lesson "why 90% of traders blow their first account"`.
 
@@ -31,7 +31,7 @@ The original lesson format still works: `python make.py --lesson "why 90% of tra
 | Step | Tool | Notes |
 |---|---|---|
 | 1. Script | `claude -p` | Returns JSON: 2-second hook, 4 lines with one idea, CTA, and a visual keyword per line. If the CLI is missing or not logged in, a built-in script is used, so the run never fails. |
-| 2. Voice | `edge-tts` (free, no key) | `en-US-AndrewNeural` at +8% speed. Each line is spoken separately to get exact word timings. |
+| 2. Voice | `edge-tts` (free, no key) | `en-US-BrianNeural`. Each line is spoken separately to get exact word timings. |
 | 3. Visuals | Pexels API, or generated charts | Portrait stock clips for each keyword with a slow zoom. **With no key:** branded candlestick charts that pan (red for the problem, green for the fix), so there is always motion and never a static frame. |
 | 4. Captions | Pillow + ffmpeg | Burned in, 3 words at a time, big bold uppercase with a heavy black outline, key word highlighted. Shown from the first frame. |
 | 5. Brand | Pillow | "CASHCHIEF TRADES" logo pill and "TRADING IN 30 SECONDS" at the top, `@cashchieftrades` at the bottom. |
@@ -66,14 +66,24 @@ Each run takes about 20–40 seconds on an M-series Mac. Intermediate files go t
 - Triangle challenge: [`output/2026-12-16-challenge-triangle.mp4`](output/2026-12-16-challenge-triangle.mp4)
 - Lesson: [`output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4`](output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4)
 
-## Schedule it
+## The automatic system
 
-**Locally (cron, 9:00 every day):**
+The whole thing runs with nobody touching it:
+
+1. **One command** — `python make.py "topic"` goes from a topic to a finished MP4 with no manual steps (script → voice → animation → captions → sound effects → music → render).
+2. **Daily schedule on GitHub** — [`.github/workflows/daily.yml`](.github/workflows/daily.yml) runs every day at 09:00 IST on GitHub's servers. It:
+   - picks the topic of the day from [`topics.txt`](topics.txt),
+   - runs the same one command,
+   - checks with ffprobe that the result is 1080×1920 and has audio,
+   - commits the new video to `output/` (look for commits by `cashchief-bot`).
+3. **Run it on demand** — Actions tab → *daily-short* → *Run workflow*, with an optional topic.
+
+The challenge format needs **no API keys or secrets**: the voice is edge-tts and every frame is drawn in code. `PEXELS_API_KEY` is only used by the optional `--lesson` format.
+
+**Run it on your own machine every day instead (cron, 09:00):**
 ```
 0 9 * * * cd /path/to/sarth-trades && .venv/bin/python make.py "$(sed -n "$(( $(date +\%j) \% 4 + 1 ))p" topics.txt)"
 ```
-
-**GitHub Actions:** [`.github/workflows/daily.yml`](.github/workflows/daily.yml) runs every day at 09:00 IST. It picks the day's topic from `topics.txt`, renders the video and commits it to `output/`. Add the repo secrets `PEXELS_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`). You can also run it by hand with a custom topic from the Actions tab.
 
 ---
 Educational content, not financial advice.
