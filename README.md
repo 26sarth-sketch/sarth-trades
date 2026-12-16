@@ -1,16 +1,32 @@
-# Sarth Trades — Trading in 30 seconds
+# CashChief Trades — Trading Challenge: A or B?
 
-**One command → one finished 9:16 short.**
+**One command → one finished, fully animated 9:16 short.**
 
 ```bash
-python make.py "why 90% of traders blow their first account"
+python make.py "triangle"      # or "flag", "bottom" — no argument = pattern of the day
 ```
 
-→ `output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4`
+→ `output/2026-12-16-challenge-triangle.mp4`
 
-**Niche:** one trading concept a day for beginner traders, in about 30 seconds. Page: **Sarth Trades**.
+**Niche:** a daily "A or B?" chart challenge for beginner traders. Two charts draw themselves, you pick one, then there's a 3-2-1 countdown. The reveal shows which one broke out and which was the trap, and explains the pattern. Page: **CashChief Trades** (@cashchieftrades).
 
-## What it does
+## The challenge format (default)
+
+| Time | What happens on screen |
+|---|---|
+| 0–2 s | Hook: "One of these charts is about to explode. The other is a trap." An **A OR B?** badge pops in and both candlestick charts start drawing live. |
+| setup | The charts finish drawing. A pulsing **?** sits in the "future" zone. |
+| question | "Which one do you buy?" then a **3-2-1 countdown** ring with tick sounds. |
+| reveal | A whoosh and a ding, a flash, and the future candles play out. **WINNER +x%** (green) and **TRAP −x%** (red) stamps pop on, and the loser dims. |
+| explain | The breakout or breakdown level draws itself and the voice names the pattern. |
+| CTA | A pulsing **FOLLOW FOR DAILY CHALLENGES** badge and "Follow CashChief Trades…". |
+
+The pattern library is in `challenge.py`: ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
+
+The original lesson format still works: `python make.py --lesson "why 90% of traders blow their first account"`.
+
+## Lesson format (`--lesson`)
+
 
 | Step | Tool | Notes |
 |---|---|---|
@@ -18,7 +34,7 @@ python make.py "why 90% of traders blow their first account"
 | 2. Voice | `edge-tts` (free, no key) | `en-US-AndrewNeural` at +8% speed. Each line is spoken separately to get exact word timings. |
 | 3. Visuals | Pexels API, or generated charts | Portrait stock clips for each keyword with a slow zoom. **With no key:** branded candlestick charts that pan (red for the problem, green for the fix), so there is always motion and never a static frame. |
 | 4. Captions | Pillow + ffmpeg | Burned in, 3 words at a time, big bold uppercase with a heavy black outline, key word highlighted. Shown from the first frame. |
-| 5. Brand | Pillow | "SARTH TRADES" logo pill and "TRADING IN 30 SECONDS" at the top, `@sarthtrades` at the bottom. |
+| 5. Brand | Pillow | "CASHCHIEF TRADES" logo pill and "TRADING IN 30 SECONDS" at the top, `@cashchieftrades` at the bottom. |
 | 6. Audio | ffmpeg | Voice loudness-normalised (−15 LUFS). A soft ambient pad, made in ffmpeg (no copyrighted music), sits quietly under it. |
 | 7. Render | ffmpeg | 1080×1920, 30 fps, H.264 + AAC, `+faststart`. |
 
@@ -38,14 +54,16 @@ Keys live only in `.env`, which is git-ignored. `.env.example` shows the variabl
 ## Run
 
 ```bash
-python make.py "the 1% risk rule that keeps you in the game"
+python make.py "flag"                                        # challenge
+python make.py --lesson "the 1% risk rule that keeps you in the game"   # lesson
 ```
 
 Each run takes about 20–40 seconds on an M-series Mac. Intermediate files go to `build/` (git-ignored). The script JSON is saved next to the MP4.
 
 ## Example output
 
-[`output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4`](output/)
+- Challenge: [`output/2026-12-16-challenge-triangle.mp4`](output/2026-12-16-challenge-triangle.mp4)
+- Lesson: [`output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4`](output/2026-12-16-why-90-of-traders-blow-their-first-account.mp4)
 
 ## Schedule it
 

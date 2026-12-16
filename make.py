@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Sarth Trades — one command -> one finished vertical short.
+"""CashChief Trades — one command -> one finished vertical short.
 
-    python make.py "why 90% of traders blow their first account"
+    python make.py "triangle"                      # animated A-or-B trading challenge (default)
+    python make.py --lesson "why 90% of traders blow their first account"
 
 Pipeline: script (claude -p) -> voice (edge-tts) -> visuals (Pexels or generated
 candlestick charts) -> burned-in captions -> ambient music -> output/<name>.mp4
@@ -28,7 +29,7 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent
 W, H, FPS = 1080, 1920, 30
-PAGE = os.getenv("PAGE_NAME", "SARTH TRADES")
+PAGE = os.getenv("PAGE_NAME", "CASHCHIEF TRADES")
 TAGLINE = os.getenv("TAGLINE", "Trading in 30 seconds")
 VOICE = os.getenv("VOICE", "en-US-AndrewNeural")
 RATE = os.getenv("VOICE_RATE", "+8%")
@@ -73,14 +74,14 @@ def font(size):
 
 
 # ---------------------------------------------------------------- 1. SCRIPT
-PROMPT = """You write viral 30-second vertical videos for the page "Sarth Trades" \
+PROMPT = """You write viral 30-second vertical videos for the page "CashChief Trades" \
 (one trading lesson a day for BEGINNER traders). Topic: "{topic}".
 Return ONLY minified JSON, no markdown, with this shape:
 {{"title":"<=6 words","hook":"...","lines":[{{"text":"...","keyword":"..."}}],"cta":"...","hook_keyword":"..."}}
 Rules:
 - hook: max 12 words, a punchy pattern-interrupt (shocking stat, bold claim or question). Must grab in 2 seconds.
 - lines: exactly 4 lines, each max 18 words, plain spoken English, ONE idea that builds to a concrete takeaway/rule the viewer can use today.
-- cta: "Follow Sarth Trades for one trading lesson a day." (you may add a 3-5 word lead-in).
+- cta: "Follow CashChief Trades for one trading lesson a day." (you may add a 3-5 word lead-in).
 - keyword: 1-2 word stock-footage search term for that line (e.g. "stock chart", "stressed man laptop", "money").
 - Total spoken length 25-35 seconds. No emojis. Not financial advice tone, educational.
 """
@@ -112,7 +113,7 @@ def fallback_script(topic):
             {"text": "The fix: never risk more than one percent of your account on a single trade.",
              "keyword": "calculator money"},
         ],
-        "cta": "Save this, and follow Sarth Trades for one trading lesson a day.",
+        "cta": "Save this, and follow CashChief Trades for one trading lesson a day.",
     }
 
 
@@ -355,9 +356,16 @@ def slugify(s):
 
 
 def main():
-    if len(sys.argv) < 2:
-        raise SystemExit('usage: python make.py "topic"')
-    topic = " ".join(sys.argv[1:])
+    args = sys.argv[1:]
+    if "--lesson" not in args:
+        import challenge
+        (ROOT / "output").mkdir(exist_ok=True)
+        challenge.render(" ".join(args) or "daily", ROOT / "output")
+        return
+    args.remove("--lesson")
+    if not args:
+        raise SystemExit('usage: python make.py --lesson "topic"')
+    topic = " ".join(args)
     name = f"{date.today():%Y-%m-%d}-{slugify(topic)}"
     work = ROOT / "build" / name
     work.mkdir(parents=True, exist_ok=True)
