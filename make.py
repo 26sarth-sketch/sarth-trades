@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent
 W, H, FPS = 1080, 1920, 30
 PAGE = os.getenv("PAGE_NAME", "CASHCHIEF TRADES")
 TAGLINE = os.getenv("TAGLINE", "Trading in 30 seconds")
-VOICE = os.getenv("VOICE", "en-US-BrianNeural")
+VOICE = os.getenv("VOICE", "en-US-AndrewMultilingualNeural")
 RATE = os.getenv("VOICE_RATE", "+8%")
 GREEN, RED, GOLD = (0, 230, 118), (255, 61, 87), (255, 214, 0)
 BG = (8, 12, 24)
@@ -168,12 +168,24 @@ def make_voice(parts, work):
     parts = [(p, None, None, GAP) if isinstance(p, str) else p for p in parts]
 
     async def all_parts():
-        return await asyncio.gather(*[tts_one(t, work / f"v{i}.mp3", r, pi) for i, (t, r, pi, _) in enumerate(parts)])
+        sem = asyncio.Semaphore(3)  # the free TTS service rate-limits bursts
+
+        async def one(i, t, r, pi):
+            async with sem:
+                for attempt in range(6):
+                    try:
+                        return await tts_one(t, work / f"v{i}.mp3", r, pi)
+                    except Exception as e:
+                        if attempt == 5:
+                            raise
+                        log(f"tts retry {attempt + 1} for clip {i}: {type(e).__name__}")
+                        await asyncio.sleep(2 + attempt * 3)
+        return await asyncio.gather(*[one(i, t, r, pi) for i, (t, r, pi, _) in enumerate(parts)])
     words_per = asyncio.run(all_parts())
     segs, t0 = [], 0.0
     for i, words in enumerate(words_per):
         wv = work / f"v{i}.wav"
-        run([FF, "-y", "-i", str(work / f"v{i}.mp3"), "-af", f"areverse,silenceremove=start_periods=1:start_threshold=-42dB,areverse,apad=pad_dur={parts[i][3]}",
+        run([FF, "-y", "-i", str(work / f"v{i}.mp3"), "-af", f"areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,apad=pad_dur={parts[i][3]}",
              "-ar", "44100", "-ac", "2", str(wv)])
         d = wav_len(wv)
         segs.append({"start": t0, "dur": d, "words": [(a + t0, b + t0, w) for a, b, w in words]})

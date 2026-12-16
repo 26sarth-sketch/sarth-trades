@@ -21,7 +21,7 @@ python make.py "liquidity sweep ifvg"   # or "triangle", "flag", "bottom" — no
 | explain | The breakout or breakdown level draws itself and the voice names the pattern. |
 | CTA | A pulsing **FOLLOW FOR DAILY CHALLENGES** badge and "Follow CashChief Trades…". |
 
-Charts are drawn in a TradingView-style look: beige background, white/black candles, a price axis with a live price tag, swing-high and swing-low arrows, and dashed crosshairs. The voice changes delivery line by line (fast hype lines, slow deadpan punchlines) and the sound effects are synthesized in code: countdown ticks, a reveal ding, a comedy boom and a sad trombone. The pattern library is in `challenge.py`: **liquidity sweep + IFVG vs real breakdown** (with the "you're a donut" roast and a donut mascot), ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
+Charts are drawn in a TradingView-style look: beige background, white/black candles, a price axis with a live price tag, swing-high and swing-low arrows, and dashed crosshairs. The voice changes delivery line by line (fast hype lines, slow deadpan punchlines) and the sound effects are synthesized in code: countdown ticks, a reveal ding, cartoon pops and a soft comedy boom. The pattern library is in `challenge.py`: **liquidity sweep + IFVG vs real breakdown** (with the "you're a donut" roast and a donut mascot), ascending triangle vs descending triangle, bull flag vs rising wedge, and double bottom vs falling knife. The winner side (A or B) is randomised. Every frame is rendered in Python with Pillow and piped to ffmpeg, so there is no stock footage, no API key and no static frame.
 
 The original lesson format still works: `python make.py --lesson "why 90% of traders blow their first account"`.
 
@@ -31,7 +31,7 @@ The original lesson format still works: `python make.py --lesson "why 90% of tra
 | Step | Tool | Notes |
 |---|---|---|
 | 1. Script | `claude -p` | Returns JSON: 2-second hook, 4 lines with one idea, CTA, and a visual keyword per line. If the CLI is missing or not logged in, a built-in script is used, so the run never fails. |
-| 2. Voice | `edge-tts` (free, no key) | `en-US-BrianNeural`. Each line is spoken separately to get exact word timings. |
+| 2. Voice | `edge-tts` (free, no key) | `en-US-AndrewMultilingualNeural` (the most natural free voice), with gentle speed changes per line, light EQ and compression, and music that ducks under the voice. Each line is spoken separately to get exact word timings. |
 | 3. Visuals | Pexels API, or generated charts | Portrait stock clips for each keyword with a slow zoom. **With no key:** branded candlestick charts that pan (red for the problem, green for the fix), so there is always motion and never a static frame. |
 | 4. Captions | Pillow + ffmpeg | Burned in, 3 words at a time, big bold uppercase with a heavy black outline, key word highlighted. Shown from the first frame. |
 | 5. Brand | Pillow | "CASHCHIEF TRADES" logo pill and "TRADING IN 30 SECONDS" at the top, `@cashchieftrades` at the bottom. |

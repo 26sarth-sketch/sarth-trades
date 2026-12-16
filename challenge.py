@@ -73,7 +73,7 @@ PAIRS["sweep"] = {
     "lose_tag": "DONUT",
     "name": "liquidity sweep + IFVG",
 }
-HYPE, NORM, DEAD, COUNT = ("+24%", "+12Hz"), ("+14%", "+3Hz"), ("-2%", "-16Hz"), ("+0%", "+4Hz")
+HYPE, NORM, DEAD, COUNT = ("+18%", "+2Hz"), ("+14%", "+0Hz"), ("+2%", "-3Hz"), ("-4%", "+0Hz")
 PAIRS["sweep"]["clips"] = [  # (phase, text, delivery, pause after)
     (0, "Stop scrolling!", HYPE, 0.05),
     (0, "If you get this wrong, you're officially a donut.", NORM, 0.1),
@@ -525,8 +525,7 @@ def render(topic, out_dir):
     sfx = work / "sfx.wav"
     if kind == "sweep":
         d1 = word_t(segs[3], "donut", 1, t_rev + 2.5)
-        sfx_track(sfx, total, count_times, t_rev, booms=[t_donut, d1], trombone=d1 + 0.45,
-                  pops=[0.05, segs[2]["start"], t_cta])
+        sfx_track(sfx, total, count_times, t_rev, booms=[d1], pops=[t_donut, segs[2]["start"], t_cta])
     else:
         sfx_track(sfx, total, count_times, t_rev, pops=[0.05, segs[2]["start"], t_cta])
 
@@ -535,13 +534,16 @@ def render(topic, out_dir):
     music = ("aevalsrc='0.35*sin(2*PI*110*t)*(0.6+0.4*sin(2*PI*0.25*t))"
              "+0.25*sin(2*PI*164.81*t)*(0.6+0.4*sin(2*PI*0.18*t+1))"
              "+0.2*sin(2*PI*220*t)*(0.5+0.5*sin(2*PI*0.5*t))"
-             "+0.9*sin(2*PI*52*t)*exp(-10*mod(t,0.5))"
-             "+0.35*sin(2*PI*82.4*t)*exp(-7*mod(t+0.25,0.5))"
-             "+0.10*(random(0)*2-1)*exp(-45*mod(t+0.25,0.5))'"
+             "+0.5*sin(2*PI*55*t)*exp(-12*mod(t,0.6))"
+             "+0.15*sin(2*PI*329.6*t)*(0.5+0.5*sin(2*PI*0.4*t))'"
              f":s=44100:d={total:.2f},aformat=channel_layouts=stereo")
-    fc = (f"{music},lowpass=f=5000,volume=0.07,afade=t=in:d=0.5,afade=t=out:st={max(total-1.5,0):.2f}:d=1.5[m];"
-          f"[1:a]loudnorm=I=-15:TP=-1.5:LRA=11[vo];[2:a]volume=0.55,aformat=channel_layouts=stereo[fx];"
-          f"[vo][fx][m]amix=inputs=3:duration=first:normalize=0[a]")
+    fc = (f"{music},lowpass=f=2500,volume=0.09,afade=t=in:d=0.8,afade=t=out:st={max(total-2,0):.2f}:d=2[m];"
+          f"[1:a]highpass=f=85,equalizer=f=250:t=q:w=1.2:g=-2,equalizer=f=3500:t=q:w=1.5:g=2,"
+          f"acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,"
+          f"loudnorm=I=-15:TP=-1.5:LRA=9,asplit=2[vo][key];"
+          f"[m][key]sidechaincompress=threshold=0.03:ratio=5:attack=30:release=350[md];"
+          f"[2:a]volume=0.32,aformat=channel_layouts=stereo[fx];"
+          f"[vo][fx][md]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.95[a]")
     cmd = [M.FF, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
            "-i", str(work / "voice.wav"), "-i", str(sfx), "-filter_complex", fc,
            "-map", "0:v", "-map", "[a]", "-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "medium",
