@@ -69,7 +69,7 @@ Each run takes about 20–40 seconds on an M-series Mac. Intermediate files go t
 
 **Locally (cron, 9:00 every day):**
 ```
-0 9 * * * cd /path/to/sarth-trades && .venv/bin/python make.py "$(sed -n "$(( $(date +\%j) \% 10 + 1 ))p" topics.txt)"
+0 9 * * * cd /path/to/sarth-trades && .venv/bin/python make.py "$(sed -n "$(( $(date +\%j) \% 3 + 1 ))p" topics.txt)"
 ```
 
 **GitHub Actions:** [`.github/workflows/daily.yml`](.github/workflows/daily.yml) runs every day at 09:00 IST. It picks the day's topic from `topics.txt`, renders the video and commits it to `output/`. Add the repo secrets `PEXELS_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`). You can also run it by hand with a custom topic from the Actions tab.
