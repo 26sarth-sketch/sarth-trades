@@ -2,6 +2,8 @@
 
 **One command → one finished, fully animated 9:16 short.**
 
+▶️ **Watch it on YouTube:** https://youtu.be/NmyP5tRa9P8 (latest version, with the improved audio)
+
 ```bash
 python make.py "liquidity sweep ifvg"   # or "triangle", "flag", "bottom" — no argument = pattern of the day
 ```
