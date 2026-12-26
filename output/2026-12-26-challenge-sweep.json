@@ -1,0 +1,13 @@
+{
+  "format": "challenge",
+  "pattern": "sweep",
+  "winner": "B",
+  "script": [
+    "If you don't know this pattern, you're a donut. Chart A, or chart B?",
+    "Both charts have equal lows. That's a buffet of stop losses, and smart money is hungry.",
+    "Which one do you buy? Lock it in. Three. Two. One.",
+    "It's chart B! If you picked chart A, sorry, you're a donut.",
+    "Chart B swept the lows, ate everyone's stops, and closed back above. Then it ripped through the fair value gap. That's an inverse FVG. Chart A closed below the lows. That's a real breakdown.",
+    "Got it right? Congrats, you're not a donut. Follow CashChief Trades for a new challenge every day."
+  ]
+}
